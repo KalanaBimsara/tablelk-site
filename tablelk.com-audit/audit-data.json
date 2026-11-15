@@ -1,0 +1,302 @@
+{
+  "summary": {
+    "health_score": 55,
+    "business_type": "E-commerce with a local workshop (furniture maker, Sri Lanka)",
+    "top_findings": [
+      "www.tablelk.com shows a Hostinger parked page: registrar nameservers are ns1/ns2.dns-parking.com",
+      "14 of 15 sitemap URLs answer 308 and redirect to a trailing-slash URL",
+      "Unknown URLs return 200 with the home page (soft 404)",
+      "Mobile Lighthouse 38 (home) and 35 (product); LCP 7.1 s and 7.2 s",
+      "Product pages are thin and share the same long description"
+    ],
+    "quick_wins": [
+      "Set Cloudflare nameservers at the registrar",
+      "Emit <route>.html files so URLs stop redirecting",
+      "Add 404.html and noindex shells for private routes",
+      "Add a favicon",
+      "Defer the chat widget and remove the Lovable editor script"
+    ]
+  },
+  "categories": [
+    {
+      "name": "Technical SEO",
+      "score": 58,
+      "what_works": [
+        "HTTPS and 30-40 ms server response",
+        "Valid robots.txt and sitemap with 15 URLs and lastmod",
+        "Static HTML per indexable page with canonical"
+      ],
+      "findings": [
+        {
+          "title": "Domain parked",
+          "severity": "Critical",
+          "description": "RDAP nameservers NS1/NS2.DNS-PARKING.COM since 2026-11-15 19:01 UTC; HTTP serves a Hostinger parked page, HTTPS fails.",
+          "recommendation": "Set nameservers to paityn.ns.cloudflare.com and kaiser.ns.cloudflare.com."
+        },
+        {
+          "title": "Canonical URLs redirect",
+          "severity": "High",
+          "description": "14 of 15 sitemap URLs answer 308 to a trailing-slash URL while canonicals, sitemap and links use no slash.",
+          "recommendation": "Write <route>.html instead of <route>/index.html in scripts/seo-build.mjs."
+        },
+        {
+          "title": "Soft 404s",
+          "severity": "High",
+          "description": "/nope-404-test and /product/does-not-exist return 200 with home HTML, home canonical and index,follow.",
+          "recommendation": "Add 404.html and static shells for app routes."
+        },
+        {
+          "title": "Private pages indexable in raw HTML",
+          "severity": "Medium",
+          "description": "/login, /checkout, /admin serve the home page with index,follow until JavaScript runs.",
+          "recommendation": "Static shells with noindex."
+        },
+        {
+          "title": "Duplicate host",
+          "severity": "Medium",
+          "description": "tablelk-site.pages.dev is public and indexable.",
+          "recommendation": "X-Robots-Tag: noindex on the pages.dev host."
+        },
+        {
+          "title": "Content needs JavaScript",
+          "severity": "Medium",
+          "description": "Raw HTML has 11 words outside noscript.",
+          "recommendation": "Pre-render main pages at build time."
+        },
+        {
+          "title": "Security headers",
+          "severity": "Low",
+          "description": "No HSTS or frame protection on this deployment.",
+          "recommendation": "Deploy public/_headers and enable HSTS in Cloudflare."
+        }
+      ]
+    },
+    {
+      "name": "Content Quality",
+      "score": 45,
+      "what_works": [
+        "Real workshop photos",
+        "Address, phone and policies published",
+        "FAQ on the home page"
+      ],
+      "findings": [
+        {
+          "title": "Thin, near-identical product pages",
+          "severity": "High",
+          "description": "About 200 visible words each; the long description is shared by all six products.",
+          "recommendation": "Write a unique 150+ word description per product."
+        },
+        {
+          "title": "No category pages",
+          "severity": "High",
+          "description": "Categories exist only as /shop?category= filters sharing the /shop canonical.",
+          "recommendation": "Create a page per category with its own title and copy."
+        },
+        {
+          "title": "No guides",
+          "severity": "Medium",
+          "description": "No content answering buyer questions.",
+          "recommendation": "Publish buying guides."
+        },
+        {
+          "title": "Thin shop page",
+          "severity": "Medium",
+          "description": "About 95 words.",
+          "recommendation": "Add intro copy."
+        }
+      ]
+    },
+    {
+      "name": "On-Page SEO",
+      "score": 72,
+      "what_works": [
+        "Unique titles 24-68 characters",
+        "Unique descriptions",
+        "One H1 per page"
+      ],
+      "findings": [
+        {
+          "title": "Product URLs are IDs",
+          "severity": "Medium",
+          "description": "/product/<uuid>.",
+          "recommendation": "Use readable slugs and redirect old URLs."
+        },
+        {
+          "title": "No favicon",
+          "severity": "Medium",
+          "description": "No icon link; /favicon.ico returns the home page.",
+          "recommendation": "Add favicon and touch icon."
+        },
+        {
+          "title": "Design description too long",
+          "severity": "Low",
+          "description": "167 characters.",
+          "recommendation": "Shorten to 160."
+        }
+      ]
+    },
+    {
+      "name": "Schema / Structured Data",
+      "score": 75,
+      "what_works": [
+        "FurnitureStore with address, phone and hours",
+        "Product with Offer in LKR",
+        "BreadcrumbList and ItemList"
+      ],
+      "findings": [
+        {
+          "title": "Merchant fields missing",
+          "severity": "Medium",
+          "description": "No hasMerchantReturnPolicy or shippingDetails on Product.",
+          "recommendation": "Add both from policyConfig."
+        },
+        {
+          "title": "Rating only after JavaScript",
+          "severity": "Medium",
+          "description": "Static Product markup has no aggregateRating although one review exists.",
+          "recommendation": "Include reviews in the build step."
+        },
+        {
+          "title": "Store markup gaps",
+          "severity": "Low",
+          "description": "No geo or priceRange; sameAs lists only Facebook.",
+          "recommendation": "Add coordinates and profiles."
+        }
+      ]
+    },
+    {
+      "name": "Performance (CWV)",
+      "score": 40,
+      "what_works": [
+        "No layout shift (CLS 0 to 0.009)",
+        "Desktop LCP 2.0 s"
+      ],
+      "findings": [
+        {
+          "title": "Slow mobile LCP",
+          "severity": "High",
+          "description": "Lab: home 7.1 s, product 7.2 s; TBT 1,520 ms; interactive 13 s.",
+          "recommendation": "Resize and convert images, prioritise the LCP image, defer chat, cut unused script."
+        },
+        {
+          "title": "Oversized images",
+          "severity": "High",
+          "description": "2.6 MB per page; one photo is 1,003 KB; 1.4-1.8 MB saving estimated.",
+          "recommendation": "Serve responsive WebP from own storage."
+        },
+        {
+          "title": "Chat widget blocks",
+          "severity": "Medium",
+          "description": "Botpress loads about 400 KB on every page.",
+          "recommendation": "Load on idle or on tap."
+        },
+        {
+          "title": "Unused JavaScript",
+          "severity": "Medium",
+          "description": "394 KB unused on first load.",
+          "recommendation": "Split and lazy-load."
+        }
+      ]
+    },
+    {
+      "name": "AI Search Readiness",
+      "score": 40,
+      "what_works": [
+        "All AI crawlers allowed",
+        "Consistent business facts in structured data"
+      ],
+      "findings": [
+        {
+          "title": "No content without JavaScript",
+          "severity": "High",
+          "description": "Non-rendering crawlers receive title, description, structured data and a two-line summary.",
+          "recommendation": "Pre-render main pages."
+        },
+        {
+          "title": "No llms.txt",
+          "severity": "Low",
+          "description": "/llms.txt returns the home page.",
+          "recommendation": "Add an llms.txt summary (optional)."
+        }
+      ]
+    },
+    {
+      "name": "Images",
+      "score": 45,
+      "what_works": [
+        "Alt text on home and shop images"
+      ],
+      "findings": [
+        {
+          "title": "Thumbnails without alt",
+          "severity": "Medium",
+          "description": "6 of 14 product page images.",
+          "recommendation": "Add alt text."
+        },
+        {
+          "title": "No dimensions",
+          "severity": "Medium",
+          "description": "One image per page declares width and height.",
+          "recommendation": "Add width and height."
+        },
+        {
+          "title": "Third-party image host",
+          "severity": "Medium",
+          "description": "All product photos load from u.cubeupload.com as full-size JPEG.",
+          "recommendation": "Move to own storage with resizing."
+        }
+      ]
+    }
+  ],
+  "action_plan": {
+    "phases": [
+      {
+        "name": "Phase 1: Critical Fixes",
+        "timeframe": "Today",
+        "items": [
+          "Set Cloudflare nameservers at the registrar",
+          "Add www.tablelk.com and tablelk.com as custom domains in Cloudflare Pages"
+        ]
+      },
+      {
+        "name": "Phase 2: High-Impact Improvements",
+        "timeframe": "Week 1",
+        "items": [
+          "Stop trailing-slash redirects",
+          "Real 404 page and noindex shells",
+          "Favicon",
+          "Defer chat, remove Lovable script",
+          "Responsive WebP images",
+          "Unique product descriptions",
+          "noindex on pages.dev"
+        ]
+      },
+      {
+        "name": "Phase 3: Content & Authority",
+        "timeframe": "Month 1-2",
+        "items": [
+          "Category pages",
+          "Readable product URLs",
+          "Pre-render main pages",
+          "Merchant and rating markup",
+          "Google Business Profile",
+          "Search Console and Bing",
+          "Buying guides",
+          "Directory listings and links"
+        ]
+      },
+      {
+        "name": "Phase 4: Monitoring & Iteration",
+        "timeframe": "Ongoing",
+        "items": [
+          "Re-run the audit once the domain is live",
+          "Weekly Search Console checks for the first month"
+        ]
+      }
+    ]
+  },
+  "artifacts": {
+    "findings_dir": "raw/",
+    "screenshots_dir": "screenshots/"
+  }
+}
