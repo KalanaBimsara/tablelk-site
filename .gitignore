@@ -1757,3 +1757,6 @@ src/lib/photo-manifest.json
 # SEO audit working files (crawl output and screenshots); the reports themselves are tracked
 tablelk.com-audit/raw/
 tablelk.com-audit/screenshots/
+
+# Local environment (Cloudflare Pages sets these in its own settings)
+.env
