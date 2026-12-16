@@ -38,7 +38,9 @@ const PRESETS = [
 const LEG_STYLES: { id: LegStyle; name: string; note: string }[] = [
   { id: "loop", name: "Loop legs", note: "Each end is a closed steel loop with a bar along the floor." },
   { id: "four", name: "Four legs", note: "Four straight legs, open at the floor." },
+  { id: "k", name: "K legs", note: "A K-shaped frame at each end, with a bar along the floor." },
 ];
+const isLegStyle = (value: string | null): value is LegStyle => LEG_STYLES.some((s) => s.id === value);
 
 const MAX_QTY = 50;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -134,7 +136,10 @@ const DesignTable: React.FC = () => {
 
   const [top, setTop] = useState(() => findFinish(TOP_FINISHES, params.get("top")));
   const [frame, setFrame] = useState(() => findFinish(FRAME_FINISHES, params.get("frame")));
-  const [legs, setLegs] = useState<LegStyle>(() => (params.get("legs") === "four" ? "four" : "loop"));
+  const [legs, setLegs] = useState<LegStyle>(() => {
+    const fromLink = params.get("legs");
+    return isLegStyle(fromLink) ? fromLink : "loop";
+  });
   const [length, setLength] = useState(() => num("l", "length", 60));
   const [width, setWidth] = useState(() => num("w", "width", 24));
   const [height, setHeight] = useState(() => num("h", "height", 30));
@@ -165,7 +170,8 @@ const DesignTable: React.FC = () => {
     [length, width, height, top, frame, legs],
   );
 
-  const legName = LEG_STYLES.find((l) => l.id === legs)!.name.toLowerCase();
+  // "Loop legs" reads as "loop legs" mid-sentence; "K legs" keeps its capital.
+  const legName = LEG_STYLES.find((l) => l.id === legs)!.name.replace(/^(\w)(?=\w)/, (c) => c.toLowerCase());
   const sizeLine = `${length} × ${width} × ${height} in`;
   const summary = [
     `Size: ${sizeLine} (length × width × height)`,
@@ -270,7 +276,7 @@ const DesignTable: React.FC = () => {
                   <Chip key={f.id} finish={f} group="Frame" selected={f.id === frame.id} onSelect={() => setFrame(f)} />
                 ))}
               </div>
-              <div role="radiogroup" aria-label="Leg style" className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div role="radiogroup" aria-label="Leg style" className="mt-6 grid gap-3 sm:grid-cols-3">
                 {LEG_STYLES.map((style) => {
                   const selected = style.id === legs;
                   return (
@@ -281,7 +287,7 @@ const DesignTable: React.FC = () => {
                       aria-checked={selected}
                       onClick={() => setLegs(style.id)}
                       className={cn(
-                        "rounded-xl border bg-white p-4 text-left transition-[border-color,box-shadow] duration-200",
+                        "flex flex-col justify-start rounded-xl border bg-white p-4 text-left transition-[border-color,box-shadow] duration-200",
                         selected ? "border-ink shadow-[inset_0_0_0_1px_hsl(var(--ink))]" : "border-ink/15 hover:border-ink/50",
                       )}
                     >

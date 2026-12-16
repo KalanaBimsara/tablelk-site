@@ -96,6 +96,19 @@ Deno.serve(async (req) => {
     if (uErr) throw uErr;
 
     console.log(`payhere-notify: ${order_id} -> ${newStatus}`);
+
+    // A paid card order is announced on the business WhatsApp (order-notify sends it once).
+    if (newStatus === "paid") {
+      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/order-notify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+        },
+        body: JSON.stringify({ order_ref: order.order_ref }),
+        signal: AbortSignal.timeout(15000),
+      }).catch((e) => console.log(`payhere-notify: WhatsApp alert for ${order_id} failed: ${e?.message ?? e}`));
+    }
     return text("OK");
   } catch (e) {
     console.error("payhere-notify error:", (e as any)?.message ?? e);

@@ -7,12 +7,14 @@ import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 import { policyConfig, whatsappLink } from "@/lib/policyConfig";
 import CartPopup from "./CartPopup";
+import PromoBanner from "./promo/PromoBanner";
 import Logo from "./Logo";
 import { EASE_OUT } from "./motion";
 
 const NAV_ITEMS = [
   { name: "Shop", path: "/shop" },
   { name: "Design a table", path: "/design" },
+  { name: "Gallery", path: "/gallery" },
   { name: "About", path: "/about" },
   { name: "Contact", path: "/contact" },
 ];
@@ -88,7 +90,8 @@ const Navbar: React.FC = () => {
             : "border-b border-ink/10 bg-ash/90 backdrop-blur-md",
         )}
       >
-        <div className="shell flex h-full items-center justify-between gap-6">
+        <PromoBanner />
+        <div className="shell flex h-[var(--nav-h)] items-center justify-between gap-6">
           <Link to="/" aria-label="Table LK home" className="shrink-0 rounded-md">
             <Logo tone={overHero ? "light" : "ink"} />
           </Link>

@@ -96,3 +96,74 @@ SELECT u.email, u.created_at, u.last_sign_in_at
 FROM public.user_roles r JOIN auth.users u ON u.id = r.user_id
 WHERE r.role = 'admin';
 ```
+
+## Customer gallery, offers, courier fee and WhatsApp alerts (2026-12-14)
+
+### 1. Database
+
+Run `supabase/migrations/20261214120000_gallery_promotions_courier_whatsapp.sql` once in the SQL Editor
+of the live project (`supabase/setup.sql` already includes it for a brand-new project). It adds:
+
+- the `gallery_items` table (Admin → Gallery, shown on `/gallery`),
+- the `delivery` and `promo` settings (Admin → Delivery, Admin → Offers),
+- courier fee pricing in the order trigger: outside the Western Province, cash-on-delivery and WhatsApp
+  orders get `deposit_status = 'awaiting'` until an admin clicks **Mark deposit received** in Admin → Orders,
+- `orders.whatsapp_notified_at`, so each order is announced on WhatsApp only once.
+
+Then open **Admin → Delivery** and enter the courier fee and the bank account customers deposit it to.
+Until a courier fee is saved, delivery stays free everywhere and no deposit is asked for.
+
+### 2. Edge functions
+
+Deploy the new function and redeploy the two PayHere functions (they now read the courier fee from the
+database and announce paid card orders):
+
+```bash
+supabase functions deploy order-notify --no-verify-jwt
+supabase functions deploy payhere-checkout --no-verify-jwt
+supabase functions deploy payhere-notify --no-verify-jwt
+```
+
+### 3. WhatsApp order alerts
+
+`order-notify` sends each new order to the number(s) in `WHATSAPP_ALERT_TO` (international format
+without `+`, e.g. `94724613204`). Choose one of the two services; set `WHATSAPP_PROVIDER` to switch.
+
+**CallMeBot (quick, free, unofficial).** From the phone that should receive the alerts, follow the
+steps at https://www.callmebot.com/blog/free-api-whatsapp-messages/ (save their number, send them the
+activation message) and you receive an API key. Then:
+
+```bash
+supabase secrets set WHATSAPP_PROVIDER=callmebot WHATSAPP_ALERT_TO=94724613204 CALLMEBOT_APIKEY=<key>
+```
+
+Alerts arrive from CallMeBot's number. The service has no guarantee, so treat it as a start.
+
+**Meta WhatsApp Cloud API (official).**
+
+1. In Meta Business Suite → WhatsApp Manager, add a sending number. It must be a number that is not
+   already in use on the WhatsApp Business app, unless you use Meta's coexistence option.
+2. Create a **Utility** message template named `new_order_alert`, language English, with this body:
+
+   ```
+   You have a new order on tablelk.com.
+   Order: {{1}}
+   Customer: {{2}}
+   Items: {{3}}
+   Total: {{4}}
+   Payment: {{5}}
+   Deliver to: {{6}}
+   Notes: {{7}}
+   ```
+
+3. Create a System User with a permanent token that has `whatsapp_business_messaging`, and copy the
+   sending number's **Phone number ID**.
+4. Set the secrets:
+
+```bash
+supabase secrets set WHATSAPP_PROVIDER=meta WHATSAPP_ALERT_TO=94724613204 WHATSAPP_TOKEN=<token> WHATSAPP_PHONE_NUMBER_ID=<id>
+```
+
+Optional: `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_GRAPH_VERSION`.
+Without any of these secrets the function answers `not_configured` and orders work as before.
+Logs: Dashboard → Edge Functions → order-notify → Logs.

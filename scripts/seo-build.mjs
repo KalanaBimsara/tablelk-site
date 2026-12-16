@@ -84,11 +84,18 @@ const toProduct = (r) => ({
   updated: String(r.updated_at || r.created_at || today).slice(0, 10),
 });
 
-const [productRows, reviewRows, slideRows] = await Promise.all([
+const [productRows, reviewRows, slideRows, galleryRows, deliveryRows] = await Promise.all([
   rows("products", "select=*&order=sort_order.asc,created_at.desc"),
   rows("customer_reviews", "select=customer_name,rating,review,review_date,product_id&published=eq.true&order=sort_order.asc,review_date.desc"),
   rows("hero_slides", "select=image_url&active=eq.true&order=sort_order.asc,created_at.asc&limit=1"),
+  rows("gallery_items", "select=image_url,caption,location&published=eq.true&order=sort_order.asc,created_at.desc&limit=60"),
+  rows("site_content", "select=value&key=eq.delivery"),
 ]);
+// Delivery charges set in Admin → Delivery (the same figures the order trigger uses).
+const fee = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+const deliveryFees = deliveryRows[0]?.value
+  ? { western: fee(deliveryRows[0].value.western_fee), other: fee(deliveryRows[0].value.courier_fee) }
+  : undefined;
 const products = productRows.map(toProduct);
 const reviewsFor = (id) => reviewRows.filter((r) => r.product_id === id);
 
@@ -108,6 +115,7 @@ const NAV = [
   ["/", "Home"],
   ["/shop", "Shop tables"],
   ["/design", "Design a table"],
+  ["/gallery", "Customer gallery"],
   ["/about", "About"],
   ["/contact", "Contact"],
 ];
@@ -168,6 +176,18 @@ for (const [route, meta] of Object.entries(routes)) {
     Object.assign(page, { body: list + faqHtml, jsonLd: seo.faqLd(seo.HOME_FAQS), preload: { url: slideRows[0]?.image_url, sizes: photoSet.SIZES.full } });
   } else if (route === "/shop") {
     Object.assign(page, { body: list, jsonLd: products.length ? seo.itemListLd(products) : undefined });
+  } else if (route === "/gallery") {
+    const shots = galleryRows
+      .map((g) => `<li><img src="${esc(seo.absoluteUrl(g.image_url))}" alt="${esc(g.caption || "A table made by TableLK")}" width="400"> ${esc([g.caption, g.location].filter(Boolean).join(", "))}</li>`)
+      .join("");
+    Object.assign(page, {
+      body: shots ? `<ul>${shots}</ul>` : "",
+      image: galleryRows[0]?.image_url,
+      jsonLd: seo.breadcrumbLd([
+        { name: "Home", path: "/" },
+        { name: "Customer gallery", path: "/gallery" },
+      ]),
+    });
   }
   write(route, render(page));
 }
@@ -178,7 +198,7 @@ for (const p of products) {
   const { title, description } = seo.productSeo(p);
   const gallery = p.images.filter((src) => !src.includes("placeholder"));
   const jsonLd = [
-    seo.productLd(p, reviewsFor(p.id)),
+    seo.productLd(p, reviewsFor(p.id), deliveryFees),
     seo.breadcrumbLd([
       { name: "Home", path: "/" },
       { name: "Shop", path: "/shop" },

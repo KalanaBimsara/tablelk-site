@@ -28,6 +28,9 @@ interface Order {
   payment_method?: string | null;
   payment_status?: string | null;
   paid_at?: string | null;
+  deposit_amount?: number | null;
+  deposit_status?: string | null;
+  deposit_received_at?: string | null;
 }
 
 const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
@@ -54,6 +57,16 @@ const OrdersManager: React.FC = () => {
     const { error } = await (supabase as any).from("orders").update({ status }).eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("Status updated");
+    load();
+  };
+
+  // Courier fee deposit received: confirm the order too if it was still pending.
+  const markDeposit = async (o: Order) => {
+    const patch: Record<string, unknown> = { deposit_status: "received", deposit_received_at: new Date().toISOString() };
+    if (o.status === "pending") patch.status = "confirmed";
+    const { error } = await (supabase as any).from("orders").update(patch).eq("id", o.id);
+    if (error) return toast.error(error.message);
+    toast.success(o.status === "pending" ? "Deposit received, order confirmed" : "Deposit marked as received");
     load();
   };
 
@@ -119,7 +132,7 @@ const OrdersManager: React.FC = () => {
                         <div className="font-medium">{money(o.total)}</div>
                         {o.subtotal != null && o.delivery_fee != null && (
                           <div className="text-xs text-muted-foreground">
-                            {money(o.subtotal)} + {Number(o.delivery_fee) === 0 ? "free delivery" : `${money(o.delivery_fee)} delivery`}
+                            {money(o.subtotal)} + {Number(o.delivery_fee) === 0 ? "free delivery" : `${money(o.delivery_fee)} ${o.deposit_status && o.deposit_status !== "not_required" ? "courier" : "delivery"}`}
                           </div>
                         )}
                       </TableCell>
@@ -130,6 +143,20 @@ const OrdersManager: React.FC = () => {
                           {o.paid_at && (
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
                               {new Date(o.paid_at).toLocaleString()}
+                            </span>
+                          )}
+                          {o.deposit_status === "awaiting" && (
+                            <div className="mt-1 space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs">
+                              <div className="font-medium whitespace-nowrap">Courier deposit due: {money(o.deposit_amount || 0)}</div>
+                              <Button size="sm" variant="outline" className="h-8 bg-white" onClick={() => markDeposit(o)}>
+                                Mark deposit received
+                              </Button>
+                            </div>
+                          )}
+                          {o.deposit_status === "received" && (
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              Courier deposit {money(o.deposit_amount || 0)} received
+                              {o.deposit_received_at ? ` ${new Date(o.deposit_received_at).toLocaleDateString()}` : ""}
                             </span>
                           )}
                         </div>

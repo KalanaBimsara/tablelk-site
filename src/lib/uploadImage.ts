@@ -32,7 +32,7 @@ const resizeImage = async (file: File, maxSize: number, quality = 0.85): Promise
  * Upload an image to the public product-images bucket under `folder/`
  * and return its public URL. Throws an Error with a readable message.
  */
-export const uploadImage = async (file: File, folder: "hero" | "reviews", maxSize = 1920): Promise<string> => {
+export const uploadImage = async (file: File, folder: "hero" | "reviews" | "gallery" | "promos", maxSize = 1920): Promise<string> => {
   if (!file.type.startsWith("image/")) throw new Error("Please choose an image file (JPG, PNG or WebP).");
   if (file.size > MAX_INPUT_BYTES) throw new Error("Image is too large (max 15 MB).");
 

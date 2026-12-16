@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { OrderStatusBadge, PaymentMethodBadge, PaymentStatusBadge } from "@/components/PaymentBadges";
 import { formatPrice } from "@/lib/format";
+import { whatsappLink } from "@/lib/policyConfig";
 
 interface Order {
   id: string;
@@ -20,6 +21,8 @@ interface Order {
   order_ref?: string | null;
   subtotal?: number | null;
   delivery_fee?: number | null;
+  deposit_amount?: number | null;
+  deposit_status?: string | null;
   payment_method?: string | null;
   payment_status?: string | null;
 }
@@ -85,6 +88,28 @@ const OrderCard: React.FC<{ o: Order }> = ({ o }) => {
           <dt className="font-semibold">Total</dt>
           <dd className="num font-display text-xl font-bold tracking-[-0.02em]">{formatPrice(Number(o.total))}</dd>
         </div>
+        {o.deposit_status === "awaiting" && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-teak-tint/60 px-3 py-2.5 text-sm">
+            <dt className="font-semibold">Courier fee deposit due</dt>
+            <dd>
+              <span className="num font-semibold">{formatPrice(Number(o.deposit_amount))}</span>
+              <a
+                href={whatsappLink(`Hi TableLK, about the courier fee deposit for order ${o.order_ref || ""}.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-3 font-medium underline underline-offset-4"
+              >
+                Send the slip on WhatsApp
+              </a>
+            </dd>
+          </div>
+        )}
+        {o.deposit_status === "received" && (
+          <div className="flex justify-between gap-4 text-sm text-steel">
+            <dt>Courier fee deposit</dt>
+            <dd className="num">{formatPrice(Number(o.deposit_amount))} received</dd>
+          </div>
+        )}
       </dl>
     </li>
   );

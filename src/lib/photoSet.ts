@@ -24,6 +24,10 @@ export const SIZES = {
   wide: "(min-width: 768px) 58vw, 100vw",
   /** Review photos in a card. */
   review: "(min-width: 768px) 20vw, 45vw",
+  /** Customer gallery wall: two columns on phones, three on tablets, four on desktops. */
+  gallery: "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw",
+  /** A photo opened large in a lightbox. */
+  lightbox: "(min-width: 1024px) 80vw, 100vw",
   /** Small square pictures: cart lines and team portraits. */
   small: "112px",
 } as const;

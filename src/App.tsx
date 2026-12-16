@@ -32,6 +32,8 @@ const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const DesignTable = lazy(() => import("./pages/DesignTable"));
+const Gallery = lazy(() => import("./pages/Gallery"));
+const PromoPopup = lazy(() => import("./components/promo/PromoPopup"));
 
 const queryClient = new QueryClient();
 
@@ -52,12 +54,16 @@ const App = () => (
 
           <BrowserRouter>
             <SmoothScroll />
+            <Suspense fallback={null}>
+              <PromoPopup />
+            </Suspense>
             <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/product/:id" element={<ProductDetail />} />
                 <Route path="/shop" element={<Shop />} />
                 <Route path="/design" element={<DesignTable />} />
+                <Route path="/gallery" element={<Gallery />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/contact" element={<Contact />} />
                 <Route path="/checkout" element={<Checkout />} />

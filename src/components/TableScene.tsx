@@ -29,7 +29,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TableSketch from "./TableSketch";
 import { cn } from "@/lib/utils";
 
-export type LegStyle = "loop" | "four";
+export type LegStyle = "loop" | "four" | "k";
 
 /** A table to draw. Sizes are in inches. */
 export interface TableSpec {
@@ -180,7 +180,7 @@ const TableScene: React.FC<TableSceneProps> = ({ spec, className, autoRotate = f
     top.castShadow = true;
     top.receiveShadow = true;
     table.add(top);
-    const tubes = Array.from({ length: 10 }, () => {
+    const tubes = Array.from({ length: 14 }, () => {
       const m = new Mesh(box, frameMat);
       m.castShadow = true;
       table.add(m);
@@ -231,8 +231,19 @@ const TableScene: React.FC<TableSceneProps> = ({ spec, className, autoRotate = f
 
     const place = (m: Mesh, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
       m.visible = true;
+      m.rotation.set(0, 0, 0);
       m.scale.set(sx, sy, sz);
       m.position.set(x, y, z);
+    };
+
+    /** A tube across one end of the table, from (y1, z1) to (y2, z2), at x. */
+    const placeBeam = (m: Mesh, x: number, y1: number, z1: number, y2: number, z2: number) => {
+      const dy = y2 - y1;
+      const dz = z2 - z1;
+      m.visible = true;
+      m.scale.set(TUBE, TUBE, Math.hypot(dy, dz) + TUBE / 2);
+      m.position.set(x, (y1 + y2) / 2, (z1 + z2) / 2);
+      m.rotation.set(Math.atan2(-dy, dz), 0, 0);
     };
 
     const layout = () => {
@@ -244,21 +255,34 @@ const TableScene: React.FC<TableSceneProps> = ({ spec, className, autoRotate = f
       top.position.set(0, H - TOP_T / 2, 0);
       if (topMat.map) topMat.map.repeat.set(Math.max(1, L / 60), Math.max(1, W / 30));
       tubes.forEach((t) => (t.visible = false));
-      // Four upright legs are common to both styles.
-      place(tubes[0], TUBE, hLeg, TUBE, -x0, hLeg / 2, -z0);
-      place(tubes[1], TUBE, hLeg, TUBE, -x0, hLeg / 2, z0);
-      place(tubes[2], TUBE, hLeg, TUBE, x0, hLeg / 2, -z0);
-      place(tubes[3], TUBE, hLeg, TUBE, x0, hLeg / 2, z0);
-      // Rails under the top: two along the ends, two along the length.
-      place(tubes[4], TUBE, TUBE, 2 * z0 - TUBE, -x0, hLeg - TUBE / 2, 0);
-      place(tubes[5], TUBE, TUBE, 2 * z0 - TUBE, x0, hLeg - TUBE / 2, 0);
-      place(tubes[6], 2 * x0 - TUBE, TUBE, TUBE, 0, hLeg - TUBE / 2, -z0);
-      place(tubes[7], 2 * x0 - TUBE, TUBE, TUBE, 0, hLeg - TUBE / 2, z0);
-      if (legs === "loop") {
+      let n = 0;
+      const next = () => tubes[n++];
+      const railY = hLeg - TUBE / 2;
+      // Two rails along the length, under the top, in every style.
+      place(next(), 2 * x0 - TUBE, TUBE, TUBE, 0, railY, -z0);
+      place(next(), 2 * x0 - TUBE, TUBE, TUBE, 0, railY, z0);
+      [-x0, x0].forEach((x) => {
+        if (legs === "k") {
+          // K frame: one upright at the back. A short bar runs from it to a joint,
+          // and from the joint one arm rises to the front top corner and one drops to the front floor corner.
+          const span = 2 * z0 + TUBE;
+          const jy = hLeg * 0.42;
+          const jz = -z0 + 2 * z0 * 0.3;
+          place(next(), TUBE, hLeg, TUBE, x, hLeg / 2, -z0);
+          place(next(), TUBE, TUBE, span, x, railY, 0);
+          place(next(), TUBE, TUBE, span, x, TUBE / 2, 0);
+          place(next(), TUBE, TUBE, jz + z0, x, jy, (jz - z0) / 2);
+          placeBeam(next(), x, jy, jz, railY, z0);
+          placeBeam(next(), x, jy, jz, TUBE / 2, z0);
+          return;
+        }
+        // Loop and four legs: an upright at each corner and a rail across the end under the top.
+        place(next(), TUBE, hLeg, TUBE, x, hLeg / 2, -z0);
+        place(next(), TUBE, hLeg, TUBE, x, hLeg / 2, z0);
+        place(next(), TUBE, TUBE, 2 * z0 - TUBE, x, railY, 0);
         // Loop legs close each end with a floor bar.
-        place(tubes[8], TUBE, TUBE, 2 * z0 - TUBE, -x0, TUBE / 2, 0);
-        place(tubes[9], TUBE, TUBE, 2 * z0 - TUBE, x0, TUBE / 2, 0);
-      }
+        if (legs === "loop") place(next(), TUBE, TUBE, 2 * z0 - TUBE, x, TUBE / 2, 0);
+      });
 
       dimGroup.visible = showDims;
       if (showDims) {

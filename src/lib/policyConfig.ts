@@ -27,14 +27,14 @@ export const policyConfig = {
   colomboDeliveryDays: "2–5 working days",
   outstationDeliveryDays: "3–7 working days",
   customOrderDays: "7–21 working days",
-  // Delivery charge in LKR per order. KEEP IN SYNC with
-  // supabase/functions/payhere-checkout/index.ts (the server recomputes it for card payments).
+  // Fallback delivery charge in LKR per order. The real figures are set in Admin → Delivery
+  // (site_content "delivery"); the database and the payhere-checkout function read those.
   deliveryFee: {
     western: 0, // Colombo, Gampaha, Kalutara
     other: 0, // all other districts
   },
 
-  lastUpdated: "14 November 2026",
+  lastUpdated: "14 December 2026",
 } as const;
 
 export const WESTERN_DISTRICTS = ["Colombo", "Gampaha", "Kalutara"] as const;
@@ -45,11 +45,6 @@ export const SRI_LANKA_DISTRICTS = [
   "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Nuwara Eliya", "Polonnaruwa",
   "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya",
 ] as const;
-
-export const deliveryFeeFor = (district?: string): number =>
-  district && (WESTERN_DISTRICTS as readonly string[]).includes(district)
-    ? policyConfig.deliveryFee.western
-    : policyConfig.deliveryFee.other;
 
 export const whatsappLink = (text?: string) =>
   `https://wa.me/${policyConfig.whatsappNumber}${text ? `?text=${encodeURIComponent(text)}` : ""}`;

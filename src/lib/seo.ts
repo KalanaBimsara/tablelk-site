@@ -23,7 +23,7 @@ export const absoluteUrl = (url: string) => (/^https?:\/\//.test(url) ? url : `$
 export const HOME_FAQS = [
   {
     q: "Do you deliver tables everywhere in Sri Lanka?",
-    a: `Yes. We deliver to every district. Colombo, Gampaha and Kalutara take ${policyConfig.colomboDeliveryDays}; other districts take ${policyConfig.outstationDeliveryDays}.`,
+    a: `Yes. We deliver to every district. Colombo, Gampaha and Kalutara take ${policyConfig.colomboDeliveryDays}; other districts take ${policyConfig.outstationDeliveryDays}. Outside the Western Province a courier fee applies: with cash on delivery, it is deposited by bank transfer before we confirm the order.`,
   },
   {
     q: "Can I order an office table in a custom size?",
@@ -99,13 +99,14 @@ const returnPolicyLd = () => ({
   merchantReturnLink: `${SITE}/return-policy`,
 });
 
+/** Delivery charges: Western Province and the courier fee everywhere else (Admin → Delivery). */
+export type DeliveryFees = { western: number; other: number };
+
 /**
  * Delivery charge and delivery time for Sri Lanka. Only written while every district pays the
  * same charge; with two rates the markup would need one entry per region.
  */
-const shippingLd = () => {
-  const western: number = policyConfig.deliveryFee.western;
-  const other: number = policyConfig.deliveryFee.other;
+const shippingLd = ({ western, other }: DeliveryFees = policyConfig.deliveryFee) => {
   if (western !== other) return undefined;
   const near = dayRange(policyConfig.colomboDeliveryDays);
   const far = dayRange(policyConfig.outstationDeliveryDays);
@@ -130,9 +131,9 @@ const shippingLd = () => {
 };
 
 /** Product data for Google's product results. Ratings appear only when real customer reviews exist. */
-export const productLd = (product: Product, reviews: ReviewLike[] = []) => {
+export const productLd = (product: Product, reviews: ReviewLike[] = [], fees?: DeliveryFees) => {
   const url = absoluteUrl(`/product/${product.id}`);
-  const shipping = shippingLd();
+  const shipping = shippingLd(fees);
   const ld: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Product",

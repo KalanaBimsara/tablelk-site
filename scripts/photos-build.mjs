@@ -66,14 +66,18 @@ for (const file of walk(path.resolve("src"))) {
   for (const m of fs.readFileSync(file, "utf8").matchAll(/https:\/\/[^\s"'`<>)]+?\.(?:jpe?g|png|webp)/gi)) add(m[0]);
 }
 
-const [products, slides, reviews] = await Promise.all([
+const [products, slides, reviews, gallery, promo] = await Promise.all([
   rows("products", "select=images,image_url", TAG),
   rows("hero_slides", "select=image_url&active=eq.true", TAG),
   rows("customer_reviews", "select=images&published=eq.true", TAG),
+  rows("gallery_items", "select=image_url&published=eq.true", TAG),
+  rows("site_content", "select=value&key=eq.promo", TAG),
 ]);
 for (const p of products) [p.image_url, ...(p.images || [])].forEach(add);
 for (const s of slides) add(s.image_url);
 for (const r of reviews) (r.images || []).forEach(add);
+for (const g of gallery) add(g.image_url);
+for (const p of promo) if (p.value?.image_url) add(p.value.image_url);
 
 // ---- make the small copies ----
 fs.mkdirSync(CACHE, { recursive: true });

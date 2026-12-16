@@ -10,6 +10,7 @@ import { Reveal } from "@/components/motion";
 const SITE_LINKS = [
   { to: "/shop", label: "Shop tables" },
   { to: "/design", label: "Design a table" },
+  { to: "/gallery", label: "Customer gallery" },
   { to: "/about", label: "About the workshop" },
   { to: "/contact", label: "Contact" },
   { to: "/my-orders", label: "My orders" },

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowRight, Clock, Loader2, MessageCircle, Phone, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock, Copy, Loader2, MessageCircle, Phone, X } from "lucide-react";
+import { toast } from "sonner";
 import Layout from "@/components/Layout";
 import SEOHead from "@/components/SEOHead";
 import { PaymentMethodBadge, PaymentStatusBadge } from "@/components/PaymentBadges";
@@ -11,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice } from "@/lib/format";
 import { policyConfig, whatsappLink } from "@/lib/policyConfig";
+import { useDeliverySettings } from "@/hooks/useSiteSettings";
 import { cn } from "@/lib/utils";
 
 type CardState = "checking" | "paid" | "failed" | "unconfirmed";
@@ -92,6 +94,79 @@ const detailRow = "flex items-center justify-between gap-4 py-3.5";
 const quietLink =
   "inline-flex h-11 items-center gap-2 rounded-full px-4 text-[0.9375rem] font-semibold text-ink transition-[background-color,transform] duration-300 ease-out-expo hover:bg-ink/[0.07] active:scale-[0.97]";
 
+/** Bank details for the courier fee deposit that confirms an order outside the Western Province. */
+const DepositPanel: React.FC<{ amount: number; orderRef: string | null }> = ({ amount, orderRef }) => {
+  const bank = useDeliverySettings();
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${what} copied`);
+    } catch {
+      toast(text);
+    }
+  };
+  const rows = [
+    { label: "Bank", value: bank.bankName },
+    { label: "Branch", value: bank.branch },
+    { label: "Account name", value: bank.accountName },
+    { label: "Account number", value: bank.accountNumber, copyable: true },
+    { label: "Payment reference", value: orderRef || "", copyable: true },
+  ].filter((r) => r.value);
+  const forOrder = orderRef ? ` for order ${orderRef}` : "";
+
+  return (
+    <section
+      aria-labelledby="deposit-title"
+      className="mt-9 w-full rounded-2xl border border-teak/40 bg-teak-tint/40 p-5 text-left md:p-6"
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="deposit-title" className="text-lg font-semibold">
+          Courier fee deposit
+        </h2>
+        <span className="num font-display text-2xl font-bold tracking-[-0.02em]">{formatPrice(amount)}</span>
+      </div>
+      {bank.hasBankDetails ? (
+        <dl className="mt-4 divide-y divide-ink/10 border-y border-ink/10 text-[0.9375rem]">
+          {rows.map((r) => (
+            <div key={r.label} className="flex min-h-[3rem] items-center justify-between gap-4 py-1.5">
+              <dt className="shrink-0 text-ink/70">{r.label}</dt>
+              <dd className="flex min-w-0 items-center gap-1 text-right font-semibold">
+                <span className="num break-all">{r.value}</span>
+                {r.copyable && (
+                  <button
+                    type="button"
+                    onClick={() => copy(r.value, r.label)}
+                    className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-300 hover:bg-ink/[0.07]"
+                    aria-label={`Copy ${r.label.toLowerCase()}`}
+                  >
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-3 text-ink/75">We'll send you our bank details on WhatsApp when we contact you about your order.</p>
+      )}
+      <Button asChild size="lg" className="mt-5 w-full">
+        <a
+          href={whatsappLink(
+            bank.hasBankDetails
+              ? `Hi TableLK, here is the bank slip for the ${formatPrice(amount)} courier fee deposit${forOrder}.`
+              : `Hi TableLK, please send me the bank details for the ${formatPrice(amount)} courier fee deposit${forOrder}.`,
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <MessageCircle aria-hidden="true" />
+          {bank.hasBankDetails ? "Send the bank slip on WhatsApp" : "Ask for bank details on WhatsApp"}
+        </a>
+      </Button>
+    </section>
+  );
+};
+
 const PaymentResult: React.FC = () => {
   const location = useLocation();
   const [params] = useSearchParams();
@@ -99,6 +174,8 @@ const PaymentResult: React.FC = () => {
   const method = (params.get("method") || "card").toLowerCase();
   const isCancel = location.pathname.startsWith("/payment/cancel");
   const navState = (location.state || {}) as { whatsappUrl?: string; opened?: boolean };
+  // Courier fee to deposit before a COD or WhatsApp order outside the Western Province is confirmed.
+  const deposit = method === "card" || isCancel ? 0 : Math.max(0, Math.round(Number(params.get("deposit")) || 0));
 
   const [cardState, setCardState] = useState<CardState>("checking");
   const [row, setRow] = useState<OrderStatusRow | null>(null);
@@ -191,13 +268,25 @@ const PaymentResult: React.FC = () => {
     heading = "Your order has been placed";
     body = (
       <>
-        <p>You'll pay in cash when your order is delivered.</p>
+        <p>
+          {deposit
+            ? "We confirm your order once the courier fee is deposited. The rest is paid in cash on delivery."
+            : "You'll pay in cash when your order is delivered."}
+        </p>
         <ol className="mx-auto mt-6 max-w-[30rem] space-y-3 text-left text-base">
-          {[
-            "We'll call or WhatsApp you within one working day to confirm your order and delivery date.",
-            `Delivery usually takes ${policyConfig.colomboDeliveryDays} in the Western Province and ${policyConfig.outstationDeliveryDays} elsewhere.`,
-            "Pay the delivery team in cash when your furniture arrives.",
-          ].map((step, i) => (
+          {(deposit
+            ? [
+                `Transfer the ${formatPrice(deposit)} courier fee to the account below, with your order reference as the payment reference.`,
+                "Send us a photo of the bank slip on WhatsApp. We confirm your order and delivery date when it arrives.",
+                `Delivery outside the Western Province usually takes ${policyConfig.outstationDeliveryDays} after confirmation.`,
+                "Pay the rest in cash when your furniture arrives.",
+              ]
+            : [
+                "We'll call or WhatsApp you within one working day to confirm your order and delivery date.",
+                `Delivery usually takes ${policyConfig.colomboDeliveryDays} in the Western Province and ${policyConfig.outstationDeliveryDays} elsewhere.`,
+                "Pay the delivery team in cash when your furniture arrives.",
+              ]
+          ).map((step, i) => (
             <li key={i} className="grid grid-cols-[1.5rem_1fr] gap-x-2">
               <span className="num font-display font-bold text-teak-deep" aria-hidden="true">
                 {i + 1}
@@ -211,7 +300,7 @@ const PaymentResult: React.FC = () => {
     badge = <PaymentMethodBadge method="cod" />;
     actions = (
       <>
-        {continueShopping(true)}
+        {continueShopping(!deposit)}
         {myOrders}
       </>
     );
@@ -225,6 +314,8 @@ const PaymentResult: React.FC = () => {
       <p>
         We've opened WhatsApp with your order details. Press <span className="font-semibold text-ink">Send</span> so we
         receive it. We'll reply to confirm the price, delivery date and payment.
+        {deposit > 0 &&
+          ` Orders outside the Western Province are confirmed once the ${formatPrice(deposit)} courier fee is deposited.`}
       </p>
     );
     badge = <PaymentMethodBadge method="whatsapp" />;
@@ -331,6 +422,8 @@ const PaymentResult: React.FC = () => {
               <p className="mt-3 text-sm text-steel">Please keep this for any questions about your order.</p>
             </div>
           )}
+
+          {deposit > 0 && <DepositPanel amount={deposit} orderRef={orderRef} />}
 
           {actions && <div className="mt-9 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">{actions}</div>}
 

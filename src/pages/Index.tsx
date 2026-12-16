@@ -258,7 +258,13 @@ const ReviewsSection: React.FC = () => {
               )}
             </Reveal>
           </div>
-          <Reveal delay={0.15}>{facebookLink}</Reveal>
+          <Reveal delay={0.15} className="flex flex-wrap items-center gap-x-8 gap-y-4">
+            <Link to="/gallery" className="group inline-flex items-center gap-2 font-semibold">
+              <span className="link-draw">Customer gallery</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-out-expo group-hover:translate-x-1" />
+            </Link>
+            {facebookLink}
+          </Reveal>
         </div>
 
         {reviews.length > 0 && (

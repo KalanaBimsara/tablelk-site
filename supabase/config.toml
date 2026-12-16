@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.payhere-notify]
 verify_jwt = false
+
+[functions.order-notify]
+verify_jwt = false

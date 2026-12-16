@@ -4,13 +4,6 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { crypto } from "jsr:@std/crypto@1";
 import { encodeHex } from "jsr:@std/encoding@1/hex";
 
-// Delivery charge in LKR per order. KEEP IN SYNC with src/lib/policyConfig.ts
-// (policyConfig.deliveryFee and WESTERN_DISTRICTS).
-const DELIVERY_FEE = { western: 0, other: 0 };
-const WESTERN_DISTRICTS = ["Colombo", "Gampaha", "Kalutara"];
-const deliveryFeeFor = (district: string) =>
-  WESTERN_DISTRICTS.includes(district) ? DELIVERY_FEE.western : DELIVERY_FEE.other;
-
 const CURRENCY = "LKR";
 const MAX_ITEMS = 20;
 const MAX_QTY = 20;
@@ -131,7 +124,10 @@ Deno.serve(async (req) => {
       };
     });
 
-    const deliveryCents = Math.round(deliveryFeeFor(district) * 100);
+    // Delivery charge from Admin → Delivery, through the same database function the order trigger uses.
+    const { data: fee, error: feeErr } = await admin.rpc("delivery_fee_for", { _district: district });
+    if (feeErr) throw feeErr;
+    const deliveryCents = Math.round((Number(fee) || 0) * 100);
     const totalCents = subtotalCents + deliveryCents;
     if (totalCents <= 0) throw new BadRequest("Order total must be greater than zero.");
     const subtotal = subtotalCents / 100;

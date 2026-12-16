@@ -42,8 +42,11 @@
     --ring: var(--teak-deep);
     --radius: 0.625rem;
 
-    /* Layout: one fixed header height, used by Layout, sticky panels and anchors */
-    --header-h: 4rem;
+    /* Layout: one fixed header height, used by Layout, sticky panels and anchors.
+       It is the menu row plus the offer strip, which is 0 unless an offer is showing. */
+    --nav-h: 4rem;
+    --promo-h: 0px;
+    --header-h: calc(var(--nav-h) + var(--promo-h));
 
     /* Motion */
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -61,8 +64,13 @@
 
   @media (min-width: 768px) {
     :root {
-      --header-h: 4.5rem;
+      --nav-h: 4.5rem;
     }
+  }
+
+  /* Set by PromoBanner while the offer strip is showing */
+  :root[data-promo-banner] {
+    --promo-h: 2.5rem;
   }
 }
 

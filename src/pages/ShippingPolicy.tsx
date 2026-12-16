@@ -2,6 +2,32 @@ import React from "react";
 import { Link } from "react-router-dom";
 import PolicyPage, { PolicySection } from "@/components/PolicyPage";
 import { policyConfig as c } from "@/lib/policyConfig";
+import { useDeliverySettings } from "@/hooks/useSiteSettings";
+import { formatPrice } from "@/lib/format";
+
+/** The charges set in Admin → Delivery: the same figures checkout and the database use. */
+const DeliveryCharges: React.FC = () => {
+  const d = useDeliverySettings();
+  const fee = (n: number) => (n === 0 ? "free" : formatPrice(n));
+  return (
+    <>
+      <ul>
+        <li><strong>Colombo, Gampaha and Kalutara (Western Province):</strong> delivery is {fee(d.westernFee)}.</li>
+        <li><strong>All other districts:</strong> {d.courierFee ? <>a courier fee of {formatPrice(d.courierFee)} per order.</> : "delivery is free."}</li>
+      </ul>
+      <p>
+        <strong>Courier fee deposit.</strong> For cash-on-delivery and WhatsApp orders outside the Western Province, we confirm the order
+        once the courier fee has been deposited to our bank account. We show the bank details when you place the order; send us a
+        photo of the bank slip on WhatsApp. The rest of the price is paid on delivery. Card payments include the courier fee, so no
+        deposit is needed.
+      </p>
+      <p>
+        The charge is shown before you pay, and there are no hidden fees after payment. Bulk and office orders may qualify for free or
+        discounted delivery.
+      </p>
+    </>
+  );
+};
 
 const sections: PolicySection[] = [
   {
@@ -26,12 +52,7 @@ const sections: PolicySection[] = [
   {
     id: "charges",
     title: "Delivery charges",
-    body: (
-      <p>
-        Delivery charges depend on the size of the order and the delivery location. The charge is shown or confirmed with you before you pay,
-        and there are no hidden fees after payment. Bulk and office orders may qualify for free or discounted delivery.
-      </p>
-    ),
+    body: <DeliveryCharges />,
   },
   {
     id: "receiving",

@@ -25,3 +25,9 @@ export const showPlaceholder = (e: React.SyntheticEvent<HTMLImageElement>) => {
   img.removeAttribute("sizes");
   img.src = "/placeholder.svg";
 };
+
+/** Width and height of a photo that has small copies, so a layout can reserve its space. */
+export const photoDims = (url: string): { width?: number; height?: number } => {
+  const e = manifest[url];
+  return e ? { width: e.w, height: e.h } : {};
+};

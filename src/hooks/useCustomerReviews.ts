@@ -16,7 +16,7 @@ export interface CustomerReview {
   created_at: string;
 }
 
-type Filter = { scope: "home" } | { scope: "product"; productId: string } | { scope: "admin" };
+type Filter = { scope: "home" } | { scope: "published" } | { scope: "product"; productId: string } | { scope: "admin" };
 
 const fetchReviews = async (f: Filter): Promise<CustomerReview[]> => {
   let q = (supabase as any)
@@ -47,6 +47,10 @@ export const useProductReviews = (productId?: string) =>
     staleTime: 60_000,
     retry: 1,
   });
+
+/** Every published review, for the customer gallery page. */
+export const usePublishedReviews = () =>
+  useQuery({ queryKey: ["customer_reviews", "published"], queryFn: () => fetchReviews({ scope: "published" }), staleTime: 60_000, retry: 1 });
 
 /** Admin list: every review. */
 export const useAllReviews = () =>

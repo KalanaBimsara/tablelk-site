@@ -51,7 +51,7 @@ COLOURS:
 ⚫ Black 
 🟤 Teak
 
-💳 Free Islandwide Delivery (COD) Available!`;
+💳 Island-wide delivery. Cash on delivery available.`;
 
 const tableColors = ["White", "American Ash White", "Black", "Teak"];
 

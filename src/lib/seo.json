@@ -17,6 +17,12 @@
     "priority": "0.9",
     "changefreq": "monthly"
   },
+  "/gallery": {
+    "title": "Customer Gallery: Tables We Have Delivered | TableLK Sri Lanka",
+    "description": "Photos of office, computer and dining tables TableLK has built and delivered across Sri Lanka, with reviews from customers and our Facebook page.",
+    "priority": "0.7",
+    "changefreq": "weekly"
+  },
   "/about": {
     "title": "About TableLK | Table Manufacturer in Bandaragama, Sri Lanka",
     "description": "TableLK builds office, computer and dining tables in its own workshop in Bandaragama, Sri Lanka: melamine board tops on powder-coated steel frames, made to order.",

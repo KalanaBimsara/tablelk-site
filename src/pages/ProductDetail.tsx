@@ -9,6 +9,7 @@ import { ArrowRight, ChevronRight, Minus, Plus, RotateCcw, ShoppingBag, Truck } 
 import { policyConfig } from "@/lib/policyConfig";
 import { useProduct, useProducts } from "@/hooks/useProducts";
 import { useProductReviews } from "@/hooks/useCustomerReviews";
+import { useDeliverySettings } from "@/hooks/useSiteSettings";
 import ReviewCard, { Stars } from "@/components/ReviewCard";
 import PaymentBadges from "@/components/PaymentBadges";
 import ProductCard from "@/components/ProductCard";
@@ -264,6 +265,7 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
   const { data: allProducts = [] } = useProducts();
   // Reviews are managed in Admin → Reviews and linked to database products.
   const { data: reviews = [] } = useProductReviews(product ? String(product.id) : undefined);
+  const delivery = useDeliverySettings();
 
   // Phone bar: shown once the main buttons have scrolled away under the header,
   // hidden again when the end of the page (and the footer) comes into view.
@@ -355,9 +357,8 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
 
   const hasReviews = reviews.length > 0;
   const averageRating = hasReviews ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
-  const { western, other } = policyConfig.deliveryFee;
-  const minFee = Math.min(western, other);
-  const deliveryFeeText = western === 0 && other === 0 ? "Free" : `from ${formatPrice(minFee)}`;
+  const fees = { western: delivery.westernFee, other: delivery.courierFee };
+  const feeText = (n: number) => (n === 0 ? "free" : formatPrice(n));
 
   const availableOptions = product.description.includes("Customizable Sizes")
     ? (product.description.split("Customizable Sizes")[1] || "").split("\n\n")[0].trim()
@@ -379,7 +380,7 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
         {...productSeo(product)}
         ogImage={validatedImages[0]}
         jsonLd={[
-          productLd(product, reviews),
+          productLd(product, reviews, fees),
           breadcrumbLd([
             { name: "Home", path: "/" },
             { name: "Shop", path: "/shop" },
@@ -530,8 +531,18 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
                 <p className="flex items-start gap-2.5">
                   <Truck className="mt-0.5 h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
                   <span>
-                    Delivery: <span className="font-semibold text-ink">{deliveryFeeText}</span> · {policyConfig.colomboDeliveryDays}{" "}
-                    (Western Province), {policyConfig.outstationDeliveryDays} elsewhere
+                    {fees.western === fees.other ? (
+                      <>
+                        Delivery: <span className="font-semibold text-ink">{fees.western === 0 ? "Free" : formatPrice(fees.western)}</span> ·{" "}
+                        {policyConfig.colomboDeliveryDays} (Western Province), {policyConfig.outstationDeliveryDays} elsewhere
+                      </>
+                    ) : (
+                      <>
+                        Western Province: <span className="font-semibold text-ink">{feeText(fees.western)}</span>,{" "}
+                        {policyConfig.colomboDeliveryDays}. Other districts: <span className="font-semibold text-ink">{feeText(fees.other)}</span>{" "}
+                        courier fee, {policyConfig.outstationDeliveryDays}
+                      </>
+                    )}
                   </span>
                 </p>
                 <p className="flex items-start gap-2.5">

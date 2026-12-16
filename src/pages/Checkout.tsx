@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   CreditCard,
+  Landmark,
   Loader2,
   Lock,
   MessageCircle,
@@ -33,10 +34,11 @@ import {
   policyConfig,
   SRI_LANKA_DISTRICTS,
   WESTERN_DISTRICTS,
-  deliveryFeeFor,
   whatsappLink,
 } from "@/lib/policyConfig";
 import { saveOrder, generateOrderRef } from "@/lib/saveOrder";
+import { notifyOrder } from "@/lib/notifyOrder";
+import { promoIsLive, useDeliverySettings, usePromo } from "@/hooks/useSiteSettings";
 import { createCardCheckout, startPayHerePayment } from "@/lib/payhere";
 import { formatPrice } from "@/lib/format";
 import { EASE_OUT } from "@/components/motion";
@@ -202,6 +204,8 @@ const Checkout: React.FC = () => {
   const submittingRef = useRef(false);
   const isDesktop = useIsDesktop();
   const reduce = useReducedMotion();
+  const delivery = useDeliverySettings();
+  const promo = usePromo();
 
   // Prefill name and email for signed-in customers.
   useEffect(() => {
@@ -235,10 +239,14 @@ const Checkout: React.FC = () => {
   }, [buyNow, cartState.items, productList]);
 
   const subtotal = lines.reduce((sum, l) => sum + l.product.price * l.quantity, 0);
-  const deliveryFee = values.district ? deliveryFeeFor(values.district) : null;
+  const deliveryFee = values.district ? delivery.feeFor(values.district) : null;
   const total = subtotal + (deliveryFee ?? 0);
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const isWestern = (WESTERN_DISTRICTS as readonly string[]).includes(values.district);
+  // Outside the Western Province the courier fee is deposited before a COD or WhatsApp order is confirmed.
+  const courierDeposit = values.district ? delivery.depositFor(values.district) : 0;
+  const deposit = method === "card" ? 0 : courierDeposit;
+  const promoCode = promoIsLive(promo) ? promo.code : "";
   const deliveryTime = values.district
     ? isWestern
       ? policyConfig.colomboDeliveryDays
@@ -314,6 +322,7 @@ const Checkout: React.FC = () => {
       `Delivery: ${deliveryFee ? formatPrice(deliveryFee) : "Free"}`,
       `Total: ${formatPrice(total)}`,
       `Payment: ${paymentNote}`,
+      ...(deposit ? [`Courier fee deposit: ${formatPrice(deposit)} by bank transfer, before dispatch`] : []),
       "",
       `Name: ${customerName()}`,
       `Phone: ${values.phone.trim()}`,
@@ -379,7 +388,8 @@ const Checkout: React.FC = () => {
       });
       return;
     }
-    finish(result.order_ref, "&method=cod");
+    notifyOrder(result.order_ref);
+    finish(result.order_ref, `&method=cod${deposit ? `&deposit=${deposit}` : ""}`);
   };
 
   const placeWhatsApp = async () => {
@@ -391,7 +401,8 @@ const Checkout: React.FC = () => {
     if (win) win.opener = null;
     const result = await saving;
     if (!result.ok) console.warn("WhatsApp order was not saved:", result.error);
-    finish(ref, "&method=whatsapp", { whatsappUrl: url, opened: !!win });
+    else notifyOrder(ref);
+    finish(ref, `&method=whatsapp${deposit ? `&deposit=${deposit}` : ""}`, { whatsappUrl: url, opened: !!win });
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -551,7 +562,7 @@ const Checkout: React.FC = () => {
                   <dd className="num">{formatPrice(subtotal)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-steel">Delivery</dt>
+                  <dt className="text-steel">{values.district && !isWestern ? "Courier fee" : "Delivery"}</dt>
                   <dd className={cn("num", deliveryFee === 0 && "font-semibold text-teak-deep", deliveryFee === null && "text-steel")}>
                     {deliveryFee === null ? "Select district" : deliveryFee === 0 ? "Free" : formatPrice(deliveryFee)}
                   </dd>
@@ -560,6 +571,18 @@ const Checkout: React.FC = () => {
                   <dt className="text-base font-semibold">Total</dt>
                   <dd className="num font-display text-2xl font-bold tracking-[-0.02em]">{formatPrice(total)}</dd>
                 </div>
+                {deposit > 0 && (
+                  <>
+                    <div className="flex justify-between gap-4 pt-1">
+                      <dt className="font-medium">Deposit now, by bank transfer</dt>
+                      <dd className="num font-semibold">{formatPrice(deposit)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-steel">{method === "cod" ? "Pay in cash on delivery" : "Balance"}</dt>
+                      <dd className="num">{formatPrice(total - deposit)}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
 
               <div className="mt-5 space-y-2 border-t border-ink/10 pt-5 text-sm text-steel">
@@ -721,7 +744,17 @@ const Checkout: React.FC = () => {
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="notes" label="Order notes" optional className="sm:col-span-2">
+            <Field
+              id="notes"
+              label="Order notes"
+              optional
+              className="sm:col-span-2"
+              hint={
+                promoCode && method !== "card"
+                  ? `Using the code ${promoCode}? Add it here and we'll take the discount off when we confirm your order.`
+                  : undefined
+              }
+            >
               <Textarea
                 id="notes"
                 rows={2}
@@ -784,6 +817,51 @@ const Checkout: React.FC = () => {
               );
             })}
           </RadioGroup>
+
+          <AnimatePresence initial={false}>
+            {courierDeposit > 0 && (
+              <motion.div
+                key="courier-deposit"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: reduce ? 0 : 0.3, ease: EASE_OUT }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 flex gap-3 rounded-xl border border-teak/40 bg-teak-tint/50 p-4" aria-live="polite">
+                  <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-teak-deep" aria-hidden="true" />
+                  <div className="min-w-0 text-[0.9375rem]">
+                    {method === "card" ? (
+                      <p>
+                        <span className="font-semibold">The courier fee is part of your card payment.</span> There is
+                        nothing else to pay before delivery.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="font-semibold">
+                          Deposit the <span className="num whitespace-nowrap">{formatPrice(courierDeposit)}</span> courier fee to confirm
+                          this order
+                        </p>
+                        <p className="mt-1 text-ink/75">
+                          Orders outside the Western Province are confirmed once the courier fee is paid by bank
+                          transfer. You'll see our bank details after you place the order.{" "}
+                          {method === "cod" ? (
+                            <>
+                              The remaining{" "}
+                              <span className="num whitespace-nowrap">{formatPrice(total - courierDeposit)}</span> is
+                              paid in cash on delivery.
+                            </>
+                          ) : (
+                            "We'll agree the rest of the payment with you on WhatsApp."
+                          )}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </Step>
 
         <section aria-label="Place your order" className="border-t border-ink/15 pt-7 md:pt-9">
