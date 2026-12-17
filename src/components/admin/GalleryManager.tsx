@@ -10,15 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GALLERY_CATEGORIES, GalleryCategory, GalleryItem, useAllGalleryItems } from "@/hooks/useGallery";
-import { useProducts } from "@/hooks/useProducts";
+import { GALLERY_SIZE_GROUPS } from "@/lib/gallerySizes";
 import { deleteUploadedImage, uploadImage } from "@/lib/uploadImage";
 
-const NO_PRODUCT = "none";
+const NO_SIZE = "none";
 const MAX_FILES = 20;
 const db = () => (supabase as any).from("gallery_items");
-const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const categoryLabel = (c: string) => GALLERY_CATEGORIES.find((x) => x.id === c)?.label ?? c;
 
 type Draft = {
@@ -27,17 +26,45 @@ type Draft = {
   caption: string;
   location: string;
   category: GalleryCategory;
-  product_id: string;
+  size: string;
   published: boolean;
 };
+
+/** The size dropdown, grouped. The current value stays selectable even if it has left the list. */
+const SizeSelect: React.FC<{ id?: string; value: string; onChange: (v: string) => void; className?: string }> = ({ id, value, onChange, className }) => {
+  const known = GALLERY_SIZE_GROUPS.some((g) => g.sizes.includes(value));
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-80">
+        <SelectItem value={NO_SIZE}>No size</SelectItem>
+        {!known && value !== NO_SIZE && <SelectItem value={value}>{value}</SelectItem>}
+        {GALLERY_SIZE_GROUPS.map((g) => (
+          <SelectGroup key={g.label}>
+            <SelectLabel>{g.label}</SelectLabel>
+            {g.sizes.map((s) => (
+              <SelectItem key={s} value={s}>{s}</SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+};
+
+const MISSING_COLUMN = /size/i;
+const sizeError = (message: string) =>
+  MISSING_COLUMN.test(message) && /column|schema/i.test(message)
+    ? "Sizes need the latest database update. Run supabase/migrations/20261217090000_gallery_sizes_and_leg_colour.sql in the Supabase SQL Editor, then try again."
+    : message;
 
 const GalleryManager: React.FC = () => {
   const qc = useQueryClient();
   const { data: items = [], isLoading, error } = useAllGalleryItems();
-  const { data: products = [] } = useProducts();
-  const dbProducts = products.filter((p) => isUuid(p.id));
-
   const [uploadCategory, setUploadCategory] = useState<GalleryCategory>("office");
+  const [uploadSize, setUploadSize] = useState(NO_SIZE);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -61,12 +88,13 @@ const GalleryManager: React.FC = () => {
           image_url: url,
           caption: "",
           category: uploadCategory,
+          ...(uploadSize === NO_SIZE ? {} : { size: uploadSize }),
           sort_order: first - list.length + n,
           published: true,
         });
         if (e) {
           deleteUploadedImage(url).catch(() => undefined);
-          throw new Error(e.message);
+          throw new Error(sizeError(e.message));
         }
         added++;
       } catch (e: any) {
@@ -87,7 +115,7 @@ const GalleryManager: React.FC = () => {
       caption: g.caption,
       location: g.location ?? "",
       category: g.category,
-      product_id: g.product_id ?? NO_PRODUCT,
+      size: g.size ?? NO_SIZE,
       published: g.published,
     });
 
@@ -99,12 +127,12 @@ const GalleryManager: React.FC = () => {
         caption: draft.caption.trim(),
         location: draft.location.trim() || null,
         category: draft.category,
-        product_id: draft.product_id === NO_PRODUCT ? null : draft.product_id,
+        size: draft.size === NO_SIZE ? null : draft.size,
         published: draft.published,
       })
       .eq("id", draft.id);
     setSaving(false);
-    if (e) return toast.error(e.message);
+    if (e) return toast.error(sizeError(e.message));
     setDraft(null);
     toast.success("Photo updated");
     refresh();
@@ -164,6 +192,10 @@ const GalleryManager: React.FC = () => {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="gl-upload-size" className="text-xs">Size</Label>
+            <SizeSelect id="gl-upload-size" value={uploadSize} onChange={setUploadSize} className="h-10 w-40" />
+          </div>
           <Button onClick={() => fileRef.current?.click()} disabled={!!uploading}>
             {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-2 h-4 w-4" />}
             {uploading ? `Uploading ${uploading.done + 1} of ${uploading.total}` : "Add photos"}
@@ -198,6 +230,7 @@ const GalleryManager: React.FC = () => {
                   <img src={g.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   <div className="absolute left-2 top-2 flex gap-1.5">
                     <Badge variant="secondary">{categoryLabel(g.category)}</Badge>
+                    {g.size && <Badge variant="secondary">{g.size}</Badge>}
                     {!g.published && <Badge variant="outline" className="bg-white">Hidden</Badge>}
                   </div>
                 </div>
@@ -270,17 +303,9 @@ const GalleryManager: React.FC = () => {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Product shown (optional)</Label>
-                <Select value={draft.product_id} onValueChange={(v) => set("product_id", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_PRODUCT}>Not linked</SelectItem>
-                    {dbProducts.map((p) => (
-                      <SelectItem key={String(p.id)} value={String(p.id)}>{p.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">Linked photos get a link to the product in the gallery.</p>
+                <Label htmlFor="gl-size">Table size</Label>
+                <SizeSelect id="gl-size" value={draft.size} onChange={(v) => set("size", v)} />
+                <p className="text-xs text-muted-foreground">Visitors can filter the gallery by size.</p>
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <Switch checked={draft.published} onCheckedChange={(v) => set("published", v)} /> Show on the gallery page

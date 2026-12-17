@@ -48,7 +48,7 @@ type Order = {
   city: string | null;
   district: string | null;
   notes: string | null;
-  items: { name?: string; color?: string; quantity?: number; price?: number }[] | null;
+  items: { name?: string; color?: string; legs?: string; quantity?: number; price?: number }[] | null;
   subtotal: number;
   delivery_fee: number;
   total: number;
@@ -62,7 +62,10 @@ type Order = {
 /** The parts of the alert, each one line of plain text. */
 const summary = (o: Order) => {
   const items = (Array.isArray(o.items) ? o.items : [])
-    .map((it) => `${it.name || "Item"}${it.color ? ` (${it.color})` : ""} x ${it.quantity || 1}`)
+    .map((it) => {
+      const finish = [it.color && `${it.color} top`, it.legs && `${it.legs} legs`].filter(Boolean).join(", ");
+      return `${it.name || "Item"}${finish ? ` (${finish})` : ""} x ${it.quantity || 1}`;
+    })
     .join("; ");
   let payment = METHOD[o.payment_method] || o.payment_method;
   if (o.deposit_status === "awaiting") payment += `, courier deposit ${rupees(o.deposit_amount)} due`;

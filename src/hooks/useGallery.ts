@@ -18,6 +18,8 @@ export interface GalleryItem {
   location: string | null;
   category: GalleryCategory;
   product_id: string | null;
+  /** Table size from src/lib/gallerySizes.ts. Missing until the 2026-12-17 migration has run. */
+  size?: string | null;
   sort_order: number;
   published: boolean;
   created_at: string;

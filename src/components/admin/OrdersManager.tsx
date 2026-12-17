@@ -7,6 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { PaymentMethodBadge, PaymentStatusBadge } from "@/components/PaymentBadges";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FRAME_FINISHES, TOP_FINISHES } from "@/lib/finishes";
+import { parseVariant } from "@/lib/variant";
+import { cn } from "@/lib/utils";
 
 interface Order {
   id: string;
@@ -36,6 +40,56 @@ interface Order {
 const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
 const money = (n: number) => `Rs. ${Number(n).toLocaleString()}`;
 
+/** The tabs. A paid card order counts as confirmed even if its status was never changed. */
+const GROUPS = [
+  { id: "pending", label: "Pending", hint: "Waiting for payment, the courier deposit or your confirmation." },
+  { id: "confirmed", label: "Confirmed", hint: "Paid or confirmed: build and deliver these. Shipped orders stay here until delivered." },
+  { id: "delivered", label: "Delivered", hint: "Delivered to the customer." },
+  { id: "cancelled", label: "Cancelled", hint: "Cancelled orders." },
+] as const;
+type Group = (typeof GROUPS)[number]["id"];
+
+const groupOf = (o: Order): Group => {
+  if (o.status === "delivered") return "delivered";
+  if (o.status === "cancelled") return "cancelled";
+  if (o.status === "confirmed" || o.status === "shipped" || o.payment_status === "paid") return "confirmed";
+  return "pending";
+};
+
+const norm = (v: string) => v.trim().toLowerCase();
+const topMat = (name: string) => TOP_FINISHES.find((f) => norm(f.name) === norm(name) || f.id === norm(name))?.mat;
+const legMat = (name: string) => FRAME_FINISHES.find((f) => norm(f.name).startsWith(norm(name)))?.mat;
+
+/** One line of a finish, with a sample swatch so it reads at a glance. */
+const FinishLine: React.FC<{ label: string; value?: string; mat?: string }> = ({ label, value, mat }) => (
+  <div className="flex items-center gap-1.5">
+    <span
+      className={cn("h-3.5 w-3.5 shrink-0 rounded-full border border-black/20", mat ?? "bg-transparent border-dashed")}
+      aria-hidden="true"
+    />
+    <span className="text-muted-foreground">{label}:</span>
+    {value ? <span className="font-semibold">{value}</span> : <span className="italic text-amber-700">not given, ask the customer</span>}
+  </div>
+);
+
+const OrderItem: React.FC<{ it: any }> = ({ it }) => {
+  // Orders store the top in color and the legs in legs; older ones may hold "Teak top, Black legs" in color.
+  const parsed = parseVariant(it.color);
+  const top = parsed.top;
+  const legs = it.legs || parsed.legs;
+  return (
+    <div className="rounded-md border bg-muted/30 p-2">
+      <div className="font-medium">
+        {it.name || it.product_name || it.product_id || "Item"} <span className="text-muted-foreground">× {it.quantity || 1}</span>
+      </div>
+      <div className="mt-1 space-y-0.5">
+        <FinishLine label="Top" value={top} mat={top ? topMat(top) : undefined} />
+        <FinishLine label="Legs" value={legs} mat={legs ? legMat(legs) : undefined} />
+      </div>
+    </div>
+  );
+};
+
 const OrdersManager: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,10 +107,13 @@ const OrdersManager: React.FC = () => {
 
   useEffect(() => { load(); }, []);
 
+  const [tab, setTab] = useState<Group>("pending");
+
   const updateStatus = async (id: string, status: string) => {
     const { error } = await (supabase as any).from("orders").update({ status }).eq("id", id);
     if (error) return toast.error(error.message);
-    toast.success("Status updated");
+    const moved = GROUPS.find((g) => g.id === groupOf({ ...orders.find((o) => o.id === id)!, status }));
+    toast.success(moved && moved.id !== tab ? `Status updated. The order is now under ${moved.label}.` : "Status updated");
     load();
   };
 
@@ -78,15 +135,14 @@ const OrdersManager: React.FC = () => {
     load();
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Orders ({orders.length})</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <p className="text-muted-foreground">Loading...</p>
-        ) : (
+  const counts = GROUPS.reduce(
+    (acc, g) => ({ ...acc, [g.id]: orders.filter((o) => groupOf(o) === g.id).length }),
+    {} as Record<Group, number>,
+  );
+
+  const renderTable = (group: Group) => {
+    const list = orders.filter((o) => groupOf(o) === group);
+    return (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -102,7 +158,7 @@ const OrdersManager: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {orders.map((o) => {
+                {list.map((o) => {
                   const address = [o.shipping_address, o.city, o.district].filter(Boolean).join(", ");
                   const items: any[] = Array.isArray(o.items) ? o.items : [];
                   return (
@@ -120,13 +176,12 @@ const OrdersManager: React.FC = () => {
                         <div>{o.customer_email}</div>
                         <div>{o.customer_phone}</div>
                       </TableCell>
-                      <TableCell className="text-xs align-top min-w-[180px]">
-                        {items.map((it, i) => (
-                          <div key={i}>
-                            {it.name || it.product_name || it.product_id || "Item"}
-                            {it.color ? ` (${it.color})` : ""} × {it.quantity || 1}
-                          </div>
-                        ))}
+                      <TableCell className="text-xs align-top min-w-[220px]">
+                        <div className="space-y-1.5">
+                          {items.map((it, i) => (
+                            <OrderItem key={i} it={it} />
+                          ))}
+                        </div>
                       </TableCell>
                       <TableCell className="align-top whitespace-nowrap">
                         <div className="font-medium">{money(o.total)}</div>
@@ -177,16 +232,44 @@ const OrdersManager: React.FC = () => {
                     </TableRow>
                   );
                 })}
-                {orders.length === 0 && (
+                {list.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
-                      No orders yet.
+                      No {GROUPS.find((g) => g.id === group)!.label.toLowerCase()} orders.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </div>
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Orders ({orders.length})</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-muted-foreground">Loading...</p>
+        ) : (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Group)}>
+            <TabsList className="mb-2 flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl p-1 sm:inline-flex sm:w-auto [&>button]:min-h-[2.75rem] [&>button]:shrink-0 [&>button]:gap-2 [&>button]:rounded-lg [&>button]:px-4 sm:[&>button]:min-h-[2.25rem]">
+              {GROUPS.map((g) => (
+                <TabsTrigger key={g.id} value={g.id}>
+                  {g.label}
+                  <span className="rounded-full bg-black/[0.07] px-2 py-0.5 text-xs tabular-nums">{counts[g.id]}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {GROUPS.map((g) => (
+              <TabsContent key={g.id} value={g.id} className="mt-0">
+                <p className="mb-3 text-sm text-muted-foreground">{g.hint}</p>
+                {renderTable(g.id)}
+              </TabsContent>
+            ))}
+          </Tabs>
         )}
       </CardContent>
     </Card>

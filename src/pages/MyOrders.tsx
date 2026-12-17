@@ -63,7 +63,8 @@ const OrderCard: React.FC<{ o: Order }> = ({ o }) => {
             <span className="min-w-0">
               <span className="font-medium">{it.name || it.product_name || "Item"}</span>
               <span className="text-steel">
-                {it.color ? ` · ${it.color}` : ""} <span className="num">× {it.quantity || 1}</span>
+                {it.color ? ` · ${it.color} top` : ""}
+                {it.legs ? ` · ${it.legs} legs` : ""} <span className="num">× {it.quantity || 1}</span>
               </span>
             </span>
             {it.price != null && <span className="num whitespace-nowrap">{formatPrice(it.price * (it.quantity || 1))}</span>}

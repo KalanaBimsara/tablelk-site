@@ -167,3 +167,13 @@ supabase secrets set WHATSAPP_PROVIDER=meta WHATSAPP_ALERT_TO=94724613204 WHATSA
 Optional: `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_GRAPH_VERSION`.
 Without any of these secrets the function answers `not_configured` and orders work as before.
 Logs: Dashboard → Edge Functions → order-notify → Logs.
+
+## Gallery sizes, leg colour and order tabs (2026-12-17)
+
+1. Run `supabase/migrations/20261217090000_gallery_sizes_and_leg_colour.sql` in the SQL Editor. It adds a
+   `size` column to `gallery_items` (Admin → Gallery size list, and the size filter on /gallery) and makes
+   cash on delivery and WhatsApp orders keep each item's leg colour (`legs`: Black or White).
+2. Redeploy `payhere-checkout` (card orders keep the leg colour) and `order-notify` (the alert shows it).
+
+Until then the site still works: sizes can't be saved in Admin → Gallery, and new orders arrive without
+the leg colour (Admin → Orders shows "not given, ask the customer").

@@ -32,10 +32,18 @@ const str = (v: unknown, field: string, max: number, required = true): string =>
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;
 
+/** Powder-coat colours every steel frame is made in (src/lib/variant.ts). */
+const LEG_COLOURS = ["Black", "White"];
+const finishText = (i: { color?: string | null; legs?: string | null }) =>
+  [i.color && `${i.color} top`, i.legs && `${i.legs} legs`].filter(Boolean).join(", ");
+
 interface InItem {
   product_id: string;
   quantity: number;
+  /** Top colour. */
   color?: string;
+  /** Leg colour. */
+  legs?: string;
 }
 
 Deno.serve(async (req) => {
@@ -76,7 +84,9 @@ Deno.serve(async (req) => {
         throw new BadRequest(`Quantity must be a whole number between 1 and ${MAX_QTY}.`);
       }
       const color = typeof it?.color === "string" && it.color.trim() ? it.color.trim().slice(0, 50) : undefined;
-      return { product_id, quantity, color };
+      const legs = typeof it?.legs === "string" && it.legs.trim() ? it.legs.trim() : undefined;
+      if (legs && !LEG_COLOURS.includes(legs)) throw new BadRequest("Please choose black or white legs.");
+      return { product_id, quantity, color, legs };
     });
 
     // ---- Validate customer
@@ -121,6 +131,7 @@ Deno.serve(async (req) => {
         price: priceCents / 100,
         quantity: it.quantity,
         color: it.color ?? null,
+        legs: it.legs ?? null,
       };
     });
 
@@ -175,7 +186,7 @@ Deno.serve(async (req) => {
     const amount = total.toFixed(2);
     const hash = await md5Upper(merchantId + order_ref + amount + CURRENCY + (await md5Upper(merchantSecret)));
     const itemsLabel = orderItems
-      .map((i) => `${i.name}${i.color ? ` (${i.color})` : ""} x${i.quantity}`)
+      .map((i) => `${i.name}${finishText(i) ? ` (${finishText(i)})` : ""} x${i.quantity}`)
       .join(", ");
 
     const payment = {

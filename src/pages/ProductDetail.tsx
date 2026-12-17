@@ -17,7 +17,8 @@ import Layout from "@/components/Layout";
 import { EASE_OUT, RevealGroup, RevealItem } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { useCart, MAX_ITEM_QUANTITY } from "@/context/CartContext";
-import { TOP_FINISHES, type Finish } from "@/lib/finishes";
+import { FRAME_FINISHES, TOP_FINISHES, type Finish } from "@/lib/finishes";
+import { DEFAULT_LEGS, LEG_COLOURS, type LegColour, variantLabel } from "@/lib/variant";
 import { formatPrice, formatSize } from "@/lib/format";
 import type { Product } from "@/lib/data";
 import { cn } from "@/lib/utils";
@@ -238,6 +239,34 @@ const ColourOptions: React.FC<{ colours: string[]; value?: string; onChange: (va
   );
 };
 
+/** Leg colour: the two powder-coat frame finishes, as sample chips the same size as the top chips. */
+const LegOptions: React.FC<{ value: LegColour; onChange: (value: LegColour) => void }> = ({ value, onChange }) => (
+  <RadioGroupPrimitive.Root
+    value={value}
+    onValueChange={(v) => onChange(v as LegColour)}
+    aria-label="Leg colour"
+    className="grid grid-cols-4 gap-2"
+  >
+    {LEG_COLOURS.map((legs) => {
+      const finish = FRAME_FINISHES.find((f) => f.name.startsWith(legs))!;
+      return (
+        <RadioGroupPrimitive.Item
+          key={legs}
+          value={legs}
+          className="group/sw flex flex-col gap-1.5 rounded-xl text-left outline-offset-2 transition-transform duration-300 ease-out-expo active:scale-[0.97]"
+        >
+          <span className="block rounded-[0.95rem] border-2 border-transparent p-[3px] transition-colors duration-300 group-hover/sw:border-ink/25 group-data-[state=checked]/sw:border-ink">
+            <span className={cn("chip block h-12 w-full border border-ink/15", finish.mat)} />
+          </span>
+          <span className="px-1 text-[0.8125rem] font-medium leading-tight text-steel transition-colors duration-300 group-data-[state=checked]/sw:text-ink">
+            {finish.name}
+          </span>
+        </RadioGroupPrimitive.Item>
+      );
+    })}
+  </RadioGroupPrimitive.Root>
+);
+
 /* ---- Page ---- */
 
 const relatedTo = (product: Product, all: Product[]) => {
@@ -257,6 +286,7 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
+  const [legs, setLegs] = useState<LegColour>(DEFAULT_LEGS);
   const [showBar, setShowBar] = useState(false);
   const buttonsRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -347,12 +377,15 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
   const colors = product.colors?.filter(Boolean) ?? [];
   const color = selectedColor && colors.includes(selectedColor) ? selectedColor : colors[0];
 
+  // The cart line carries both choices, e.g. "Teak top, Black legs".
+  const variant = variantLabel(color, legs);
+
   const handleAddToCart = () => {
-    addToCart(product, quantity, color);
+    addToCart(product, quantity, variant);
   };
 
   const handleBuyNow = () => {
-    navigate("/checkout", { state: { buyNow: { productId: product.id, quantity, color } } });
+    navigate("/checkout", { state: { buyNow: { productId: product.id, quantity, color: variant } } });
   };
 
   const hasReviews = reviews.length > 0;
@@ -457,11 +490,18 @@ const ProductDetailView: React.FC<{ id?: string }> = ({ id }) => {
               {colors.length > 0 && (
                 <div className="mt-5">
                   <h2 className="label mb-2.5 text-steel">
-                    Colour <span className="ml-1.5 normal-case tracking-normal text-ink">{color}</span>
+                    Top colour <span className="ml-1.5 normal-case tracking-normal text-ink">{color}</span>
                   </h2>
                   <ColourOptions colours={colors} value={color} onChange={setSelectedColor} />
                 </div>
               )}
+
+              <div className="mt-5">
+                <h2 className="label mb-2.5 text-steel">
+                  Leg colour <span className="ml-1.5 normal-case tracking-normal text-ink">{legs}</span>
+                </h2>
+                <LegOptions value={legs} onChange={setLegs} />
+              </div>
 
               <div ref={buttonsRef} className="mt-6 space-y-3">
                 <div className="flex gap-3">

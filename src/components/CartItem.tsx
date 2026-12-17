@@ -62,7 +62,7 @@ const CartItem = React.forwardRef<HTMLLIElement, CartItemProps>(({ product, quan
             <p className="num shrink-0 text-[0.9375rem] font-semibold">{formatPrice(product.price * quantity)}</p>
           </div>
           <p className="mt-1 text-sm text-steel">
-            {color ? `Colour: ${color}` : product.material}
+            {color ? color.replace(/^./, (c) => c.toUpperCase()) : product.material}
             {quantity > 1 && <span className="num"> · {formatPrice(product.price)} each</span>}
           </p>
 

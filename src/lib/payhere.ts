@@ -68,7 +68,10 @@ export const loadPayHere = (): Promise<PayHereSDK> => {
 export interface CheckoutItemInput {
   product_id: string;
   quantity: number;
+  /** Top colour. */
   color?: string;
+  /** Leg colour, "Black" or "White". */
+  legs?: string;
 }
 
 export interface CheckoutCustomer {

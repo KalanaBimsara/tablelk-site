@@ -1,15 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Facebook } from "lucide-react";
 import Layout from "@/components/Layout";
 import SEOHead from "@/components/SEOHead";
 import ReviewCard, { Stars } from "@/components/ReviewCard";
-import { Reveal, RevealGroup, RevealItem, SplitText } from "@/components/motion";
+import { EASE_OUT, Reveal, RevealGroup, RevealItem, SplitText } from "@/components/motion";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { bySizeOrder } from "@/lib/gallerySizes";
 import { GALLERY_CATEGORIES, GalleryCategory, useGalleryItems } from "@/hooks/useGallery";
 import { usePublishedReviews } from "@/hooks/useCustomerReviews";
 import { useProducts } from "@/hooks/useProducts";
-import { photo, photoDims, showPlaceholder, SIZES } from "@/lib/photo";
+import { photo, showPlaceholder, SIZES } from "@/lib/photo";
 import { PHOTOS } from "@/lib/photos";
 import { policyConfig } from "@/lib/policyConfig";
 import { breadcrumbLd, routeSeo } from "@/lib/seo";
@@ -21,8 +24,13 @@ type Shot = {
   caption: string;
   location?: string | null;
   category?: GalleryCategory;
+  size?: string | null;
   productId?: string | null;
 };
+
+/** Photos shown at first, and added each time the visitor nears the end of the wall. */
+const BATCH = 8;
+const ALL_SIZES = "all";
 
 /** Shown until the admin adds gallery photos: real Table LK tables from src/lib/photos.ts. */
 const STARTER: Shot[] = [
@@ -85,7 +93,7 @@ const Lightbox: React.FC<{
                   {shot.caption || "A table made by Table LK"}
                 </DialogTitle>
                 <DialogDescription className="num mt-1 text-sm text-white/65">
-                  {[shot.location, many ? `${index! + 1} of ${shots.length}` : ""].filter(Boolean).join(" · ")}
+                  {[shot.size, shot.location, many ? `${index! + 1} of ${shots.length}` : ""].filter(Boolean).join(" · ")}
                   {name && shot.productId && (
                     <>
                       {" · "}
@@ -192,11 +200,92 @@ const FacebookPage: React.FC = () => {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * One photo tile. It rises into place as it scrolls into view; on a mouse or trackpad it grows
+ * over its neighbours on hover so the photo can be seen larger before opening it.
+ */
+const Tile: React.FC<{ shot: Shot; order: number; eager: boolean; onOpen: () => void }> = ({ shot, order, eager, onOpen }) => {
+  const reduce = useReducedMotion();
+  const meta = [shot.size, shot.location].filter(Boolean).join(" · ");
+  const label = shot.caption || "A table made by Table LK";
+  return (
+    <motion.li
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28, scale: 0.96 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: reduce ? 0.2 : 0.7, ease: EASE_OUT, delay: reduce ? 0 : (order % BATCH) * 0.06 }}
+      className="relative hover:z-10 focus-within:z-10"
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open photo: ${label}`}
+        className="group/tile relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-ink/[0.06] text-left shadow-[0_0_0_0_rgba(16,26,43,0)] transition-[transform,box-shadow] duration-500 ease-out-expo active:scale-[0.98] [@media(hover:hover)]:hover:scale-[1.12] [@media(hover:hover)]:hover:shadow-[0_24px_48px_-16px_rgba(16,26,43,0.45)] motion-reduce:transition-none [@media(hover:hover)]:motion-reduce:hover:scale-100"
+      >
+        <img
+          {...photo(shot.src, SIZES.gallery)}
+          alt={label}
+          className="h-full w-full object-cover transition-transform duration-700 ease-out-expo [@media(hover:hover)]:group-hover/tile:scale-[1.03] motion-reduce:transition-none"
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          onError={showPlaceholder}
+        />
+        {(shot.caption || meta) && (
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/45 to-transparent px-3 pb-3 pt-10 text-white md:px-4 md:pb-3.5">
+            {shot.caption && (
+              <span className="line-clamp-2 block text-[0.8125rem] font-semibold leading-snug md:text-[0.9375rem]">{shot.caption}</span>
+            )}
+            {meta && <span className="mt-0.5 block text-xs text-white/75 md:text-[0.8125rem]">{meta}</span>}
+          </span>
+        )}
+      </button>
+    </motion.li>
+  );
+};
+
+/** The photo wall: 8 tiles, then 8 more each time the end of the wall comes near. */
+const Wall: React.FC<{ shots: Shot[]; onOpen: (i: number) => void }> = ({ shots, onOpen }) => {
+  const [count, setCount] = useState(BATCH);
+  const endRef = useRef<HTMLDivElement>(null);
+  const more = shots.length - count;
+
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || more <= 0 || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && setCount((c) => Math.min(c + BATCH, shots.length)),
+      { rootMargin: "0px 0px 320px 0px" },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [more, shots.length]);
+
+  return (
+    <>
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+        {shots.slice(0, count).map((s, i) => (
+          <Tile key={s.id} shot={s} order={i} eager={i < 4} onOpen={() => onOpen(i)} />
+        ))}
+      </ul>
+      <div ref={endRef} className="mt-8 flex justify-center md:mt-10">
+        {more > 0 && (
+          <button type="button" onClick={() => setCount((c) => c + BATCH)} className={quietButton}>
+            Show more photos <span className="num text-steel">({more})</span>
+          </button>
+        )}
+      </div>
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------
+
 const Gallery: React.FC = () => {
   const { data: items = [], isLoading } = useGalleryItems();
   const { data: reviews = [] } = usePublishedReviews();
   const { data: products = [] } = useProducts();
   const [filter, setFilter] = useState<GalleryCategory | "all">("all");
+  const [size, setSize] = useState<string>(ALL_SIZES);
   const [open, setOpen] = useState<number | null>(null);
 
   const productName = useCallback(
@@ -213,6 +302,7 @@ const Gallery: React.FC = () => {
             caption: g.caption,
             location: g.location,
             category: g.category,
+            size: g.size,
             productId: g.product_id,
           }))
         : isLoading
@@ -222,7 +312,10 @@ const Gallery: React.FC = () => {
   );
 
   const categories = GALLERY_CATEGORIES.filter((c) => allShots.some((s) => s.category === c.id));
-  const shots = filter === "all" ? allShots : allShots.filter((s) => s.category === filter);
+  const sizes = Array.from(new Set(allShots.map((s) => s.size).filter((v): v is string => !!v))).sort(bySizeOrder);
+  const shots = allShots.filter(
+    (s) => (filter === "all" || s.category === filter) && (size === ALL_SIZES || s.size === size),
+  );
   const average = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
 
   const pill = (active: boolean) =>
@@ -261,74 +354,75 @@ const Gallery: React.FC = () => {
       </header>
 
       <section aria-label="Photos of delivered tables" className="shell">
-        {categories.length > 1 && (
-          <div
-            role="group"
-            aria-label="Show photos from"
-            className="-mx-5 mb-6 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:mb-8 md:px-0"
-          >
-            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={pill(filter === "all")}>
-              All
-            </button>
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={filter === c.id}
-                onClick={() => setFilter(c.id)}
-                className={pill(filter === c.id)}
+        {(categories.length > 1 || sizes.length > 0) && (
+          <div className="mb-6 flex flex-col gap-3 md:mb-8 md:flex-row md:items-center md:justify-between">
+            {categories.length > 1 ? (
+              <div
+                role="group"
+                aria-label="Show photos from"
+                className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0"
               >
-                {c.label}
-              </button>
-            ))}
+                <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={pill(filter === "all")}>
+                  All
+                </button>
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={filter === c.id}
+                    onClick={() => setFilter(c.id)}
+                    className={pill(filter === c.id)}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span />
+            )}
+            {sizes.length > 0 && (
+              <Select value={size} onValueChange={setSize}>
+                <SelectTrigger aria-label="Filter by table size" className="h-11 w-full rounded-full px-5 text-[0.9375rem] font-semibold md:w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-80 rounded-xl">
+                  <SelectItem value={ALL_SIZES} className="rounded-lg py-2.5 text-[0.9375rem]">
+                    All sizes
+                  </SelectItem>
+                  {sizes.map((s) => (
+                    <SelectItem key={s} value={s} className="rounded-lg py-2.5 text-[0.9375rem]">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         )}
 
         {isLoading ? (
-          <div className="columns-2 gap-3 md:columns-3 md:gap-5 lg:columns-4" aria-hidden="true">
-            {[0.8, 1.25, 1, 1.3, 0.75, 1.1, 0.9, 1.2].map((r, i) => (
-              <div key={i} className="mb-3 animate-pulse rounded-xl bg-ink/[0.06] md:mb-5" style={{ aspectRatio: `1 / ${r}` }} />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4" aria-hidden="true">
+            {Array.from({ length: BATCH }).map((_, i) => (
+              <div key={i} className="aspect-[4/3] animate-pulse rounded-xl bg-ink/[0.06]" />
             ))}
           </div>
+        ) : shots.length === 0 ? (
+          <div className="flex flex-col items-start gap-4 rounded-2xl border border-ink/10 px-6 py-10">
+            <p className="text-steel md:text-lg">No photos match these filters yet.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                setSize(ALL_SIZES);
+              }}
+              className={quietButton}
+            >
+              Show all photos
+            </button>
+          </div>
         ) : (
-          <RevealGroup
-            key={filter}
-            stagger={0.05}
-            className={cn(
-              "columns-2 gap-3 md:gap-5",
-              // A short wall reads better as two large columns than as a half-empty row.
-              shots.length > 4 && "md:columns-3 lg:columns-4",
-            )}
-          >
-            {shots.map((s, i) => (
-              <RevealItem key={s.id} className="mb-5 break-inside-avoid md:mb-7">
-                <figure>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(i)}
-                    className="group/shot block w-full overflow-hidden rounded-xl bg-ink/[0.06] transition-transform duration-300 ease-out-expo active:scale-[0.98]"
-                    aria-label={`Open photo: ${s.caption || "a table made by Table LK"}`}
-                  >
-                    <img
-                      {...photo(s.src, SIZES.gallery)}
-                      {...photoDims(s.src)}
-                      alt={s.caption || "A table made by Table LK"}
-                      className="h-auto w-full transition-transform duration-700 ease-out-expo group-hover/shot:scale-[1.04]"
-                      loading={i < 4 ? "eager" : "lazy"}
-                      decoding="async"
-                      onError={showPlaceholder}
-                    />
-                  </button>
-                  {(s.caption || s.location) && (
-                    <figcaption className="mt-2.5 text-sm leading-snug md:text-[0.9375rem]">
-                      {s.caption && <span className="block font-semibold">{s.caption}</span>}
-                      {s.location && <span className="mt-0.5 block text-steel">{s.location}</span>}
-                    </figcaption>
-                  )}
-                </figure>
-              </RevealItem>
-            ))}
-          </RevealGroup>
+          // Remount on a new filter so the wall starts again from 8 tiles.
+          <Wall key={`${filter}|${size}`} shots={shots} onOpen={setOpen} />
         )}
       </section>
 

@@ -6,6 +6,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice, formatSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { photo, showPlaceholder, SIZES } from "@/lib/photo";
+import { DEFAULT_LEGS, variantLabel } from "@/lib/variant";
 
 interface ProductCardProps {
   product: Product;
@@ -27,7 +28,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className }) => {
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(product, 1, product.colors?.[0]);
+    addToCart(product, 1, variantLabel(product.colors?.[0], DEFAULT_LEGS));
   };
 
   return (

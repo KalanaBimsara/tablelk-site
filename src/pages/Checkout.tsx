@@ -44,6 +44,7 @@ import { formatPrice } from "@/lib/format";
 import { EASE_OUT } from "@/components/motion";
 import { cn } from "@/lib/utils";
 import { photo, showPlaceholder, SIZES } from "@/lib/photo";
+import { parseVariant } from "@/lib/variant";
 
 type PaymentMethod = "card" | "cod" | "whatsapp";
 
@@ -284,13 +285,18 @@ const Checkout: React.FC = () => {
   };
 
   const customerName = () => `${values.firstName.trim()} ${values.lastName.trim()}`;
+  // The cart label "Teak top, Black legs" goes to the server as two fields: color (the top) and legs.
+  const finishOf = (l: Line) => {
+    const { top, legs } = parseVariant(l.color);
+    return { ...(top ? { color: top } : {}), ...(legs ? { legs } : {}) };
+  };
   const orderItems = () =>
     lines.map((l) => ({
       product_id: l.product.id,
       name: l.product.name,
       price: l.product.price,
       quantity: l.quantity,
-      ...(l.color ? { color: l.color } : {}),
+      ...finishOf(l),
     }));
   const orderRecord = (order_ref: string, payment_method: "cod" | "whatsapp") => ({
     order_ref,
@@ -345,7 +351,7 @@ const Checkout: React.FC = () => {
         items: lines.map((l) => ({
           product_id: String(l.product.id),
           quantity: l.quantity,
-          ...(l.color ? { color: l.color } : {}),
+          ...finishOf(l),
         })),
         customer: {
           first_name: values.firstName.trim(),
